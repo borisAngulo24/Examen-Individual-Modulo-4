@@ -1,0 +1,77 @@
+C4Container
+  title FTGO — Diagrama de contenedores (nivel 2)
+
+  Person(consumer, "Consumidor", "Ordena comida desde iOS/Android")
+  Person(restaurant, "Restaurante", "Gestiona tickets y prepara pedidos")
+  Person(courier, "Courier", "Acepta/entrega pedidos y realiza tracking")
+  Person(backoffice, "Empleado FTGO (back office)", "Soporte, operaciones y resolución de incidentes")
+
+  System_Ext(stripe, "Stripe", "Pasarela de pago")
+  System_Ext(google_maps, "Google Maps", "Geocoding y rutas")
+  System_Ext(sendgrid_twilio, "SendGrid/Twilio", "Notificaciones email/SMS")
+
+  System_Boundary(ftgo, "FTGO Platform") {
+    Container(mobile_app, "Mobile App", "React Native", "App del consumidor")
+    Container(api_gw, "API Gateway", "Spring Cloud Gateway", "Ruteo/entrada al ecosistema")
+
+    Container(consumer_svc, "Consumer Service", "Java/Spring Boot", "Acceso/gestión de consumidor, direcciones y preferencias")
+    Container(order_svc, "Order Service", "Java/Spring Boot", "Order Taking y estado base del pedido")
+    Container(kitchen_svc, "Kitchen Service", "Java/Spring Boot", "Order Fulfillment/Kitchen y tickets")
+    Container(delivery_svc, "Delivery Service", "Java/Spring Boot", "Asignación de courier y tracking")
+    Container(billing_svc, "Billing Service", "Java/Spring Boot", "Procesamiento de cobros y contabilidad")
+    Container(notification_svc, "Notification Service", "Java/Spring Boot", "Emails/SMS/push ante eventos")
+
+    ContainerDb(consumer_db, "Consumer DB", "PostgreSQL", "Datos de consumidor")
+    ContainerDb(order_db, "Order DB", "PostgreSQL", "Datos de pedidos")
+    ContainerDb(delivery_db, "Delivery DB", "PostgreSQL", "Datos de delivery/tracking")
+
+    ContainerDb(kitchen_db, "Kitchen DB", "PostgreSQL", "Datos de tickets y preparación")
+    ContainerDb(billing_db, "Billing DB", "PostgreSQL", "Datos de cobros/contabilidad")
+
+    ContainerDb(notification_db, "Notification DB", "PostgreSQL", "Estado/colas de notificaciones")
+
+    Container(kafka, "Event Broker", "Apache Kafka", "Bus de eventos de dominio")
+  }
+
+  Rel(consumer, mobile_app, "Ordena comida", "iOS/Android — JSON/HTTPS REST")
+  Rel(mobile_app, api_gw, "Crea/consulta pedidos", "JSON/HTTPS REST")
+
+  Rel(restaurant, api_gw, "Gestiona tickets", "JSON/HTTPS REST")
+  Rel(api_gw, kitchen_svc, "Lee/actualiza tickets", "JSON/HTTPS REST")
+
+  Rel(courier, api_gw, "Acepta/rechaza asignaciones", "JSON/HTTPS REST")
+  Rel(api_gw, delivery_svc, "Lee/asigna entregas", "JSON/HTTPS REST")
+
+  Rel(backoffice, api_gw, "Opera y monitorea", "JSON/HTTPS REST")
+
+  Rel(api_gw, consumer_svc, "Consulta/actualiza datos de consumidor", "JSON/HTTPS REST")
+  Rel(consumer_svc, consumer_db, "Lee/escribe", "JDBC")
+
+  Rel(api_gw, order_svc, "Crea pedidos y consulta estado", "JSON/HTTPS REST")
+  Rel(order_svc, order_db, "Lee/escribe", "JDBC")
+
+  Rel(order_svc, kafka, "Publica OrderCreated/OrderStateChanged", "Kafka protocol")
+
+  Rel(kitchen_svc, kitchen_db, "Lee/escribe", "JDBC")
+  Rel(kafka, kitchen_svc, "Consume TicketCreated/TicketUpdated", "Kafka protocol")
+  Rel(kitchen_svc, kafka, "Publica TicketAccepted/TicketRejected", "Kafka protocol")
+
+  Rel(delivery_svc, delivery_db, "Lee/escribe tracking/asignaciones", "JDBC")
+  Rel(kafka, delivery_svc, "Consume DeliveryAssignment/DeliveryEvents", "Kafka protocol")
+  Rel(delivery_svc, kafka, "Publica DeliveryAssigned/TrackingUpdated", "Kafka protocol")
+
+  Rel(billing_svc, billing_db, "Lee/escribe pagos/contabilidad", "JDBC")
+  Rel(kafka, billing_svc, "Consume eventos de pago a procesar", "Kafka protocol")
+  Rel(billing_svc, kafka, "Publica PaymentSucceeded/Failed (Saga)", "Kafka protocol")
+
+  Rel(notification_svc, notification_db, "Lee/escribe estado de notificaciones", "JDBC")
+  Rel(kafka, notification_svc, "Consume eventos para notificar", "Kafka protocol")
+
+  Rel(billing_svc, stripe, "Cobra/consulta estado de pago", "JSON/HTTPS REST")
+  Rel(order_svc, google_maps, "Obtiene coordenadas/rutas para optimización", "HTTPS API")
+  Rel(notification_svc, sendgrid_twilio, "Envía email/SMS", "Email API / SMS API")
+
+  %% Coherencia con ADR-0002 (IPC híbrido)
+  %% - REST/HTTP para queries/entrada del consumidor vía API Gateway
+  %% - Kafka async para eventos de dominio propagados entre servicios
+

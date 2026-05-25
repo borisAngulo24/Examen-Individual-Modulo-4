@@ -1,0 +1,33 @@
+C4Context
+  title FTGO — Diagrama de contexto (nivel 1)
+
+  Person(consumer, "Consumidor", "Ordena comida desde app/web")
+  Person(restaurant, "Restaurante", "Gestiona tickets y prepara pedidos")
+  Person(courier, "Courier", "Acepta/entrega pedidos y realiza tracking")
+  Person(backoffice, "Empleado FTGO (back office)", "Soporte, operaciones y resolución de incidentes")
+
+  System(ftgo, "FTGO Platform", "Plataforma de delivery (toma de pedidos, fulfillment, delivery, billing, notificaciones)")
+
+  System_Ext(stripe, "Stripe", "Pasarela de pago")
+  System_Ext(google_maps, "Google Maps", "Geocoding y rutas")
+  System_Ext(sendgrid_twilio, "SendGrid/Twilio", "Notificaciones (email/SMS)")
+  System_Ext(legacy_monolith, "Monolito Legacy", "Sistema previo durante migración Strangler Fig")
+
+  Rel(consumer, ftgo, "Ordena comida", "iOS/Android o Web — JSON/HTTPS REST")
+  Rel(ftgo, consumer, "Recibe confirmación y actualizaciones de estado", "Eventos/consulta de estado — JSON/HTTPS REST")
+
+  Rel(restaurant, ftgo, "Acepta/rechaza tickets", "Dashboard — JSON/HTTPS REST")
+  Rel(ftgo, restaurant, "Notifica tickets nuevos y estado", "Eventos/consulta — JSON/HTTPS REST")
+
+  Rel(courier, ftgo, "Acepta/asigna entrega y actualiza disponibilidad", "App courier — JSON/HTTPS REST")
+  Rel(ftgo, courier, "Envía asignaciones y ruta", "Eventos — async Kafka o JSON/HTTPS REST")
+
+  Rel(backoffice, ftgo, "Opera, monitorea y resuelve incidentes", "UI back office — JSON/HTTPS REST")
+
+  Rel(ftgo, stripe, "Procesa cobros y delega PCI-DSS", "JSON/HTTPS REST")
+  Rel(ftgo, google_maps, "Obtiene rutas y lat/long para optimización", "APIs — HTTPS")
+  Rel(ftgo, sendgrid_twilio, "Envía notificaciones al consumidor/usuarios", "SMTP/Email API o SMS API")
+
+  Rel(legacy_monolith, ftgo, "Conviven capacidades durante Strangler Fig", "Integración progresiva — routing/proxy")
+  Rel(ftgo, legacy_monolith, "Invoca capacidades delegadas no migradas", "Routing/proxy — JSON/HTTPS REST")
+
